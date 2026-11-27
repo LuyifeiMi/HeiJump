@@ -1,0 +1,22 @@
+# Godot regenerates these locally.
+.godot/
+.import/
+
+# Local history, visual QA evidence and runtime logs are not game sources.
+.bak*/
+archive/
+*.log
+*.err
+
+# Local environment, credentials, runtime storage and build output.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+data/
+build/
+builds/
+exports/
+.DS_Store
+Thumbs.db
