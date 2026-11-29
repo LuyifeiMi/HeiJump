@@ -1,0 +1,84 @@
+name: 发布网页版
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heijump-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.site.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot 4.7.2 and its single-threaded web template
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-ci
+            ~/.local/share/godot/export_templates/4.7.2.stable
+          key: heijump-linux-x64-godot-4.7.2-web-release-v1
+      - name: Install Godot from the official release
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          editor=Godot_v4.7.2-stable_linux.x86_64.zip
+          templates=Godot_v4.7.2-stable_export_templates.tpz
+          curl -fsSL --retry 3 "$release/$editor" -o "$editor"
+          curl -fsSL --retry 3 "$release/$templates" -o "$templates"
+          echo "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  $editor" | sha512sum -c -
+          echo "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  $templates" | sha512sum -c -
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$HOME/godot-ci" "$template_dir"
+          unzip -p "$editor" Godot_v4.7.2-stable_linux.x86_64 > "$HOME/godot-ci/godot"
+          chmod +x "$HOME/godot-ci/godot"
+          unzip -p "$templates" templates/web_nothreads_release.zip > "$template_dir/web_nothreads_release.zip"
+      - name: Import, verify and export the game
+        run: |
+          mkdir -p build/web
+          touch build/.gdignore
+          "$HOME/godot-ci/godot" --headless --import
+          "$HOME/godot-ci/godot" --headless --script res://checks/verify.gd
+          "$HOME/godot-ci/godot" --headless --export-release Web
+          test -s build/web/index.wasm && test -s build/web/index.pck
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - name: Check this repository's Pages source
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          publish=false
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" == true ]] &&
+             [[ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" == workflow ]]; then
+            publish=true
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

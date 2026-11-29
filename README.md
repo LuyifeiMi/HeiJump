@@ -26,6 +26,10 @@ AIGC:
 
 # 和师父一起跳！· 线间读数版
 
+**[▶ 在浏览器里试玩「和师父一起跳！」](https://beeswaxcrazylover-design.github.io/HeiJump/)**
+
+用电脑浏览器打开即可玩，推荐使用鼠标和键盘。按 **H** 看高差讲解，按 **1** 进入分步训练。
+
 在球波扫到空洞之前选好落点、瞬移并完成回填。主菜单提供分步训练、单钟穿越、五钟穿越和 16 公里长线营救。第一次玩可以先按 **H** 打开「不同高度怎么看波」，再进入分步训练练习瞄准和换料。
 
 ## 启动修订版
@@ -57,6 +61,12 @@ godot --path .
 ```sh
 godot --headless --path . --script res://checks/verify.gd
 ```
+
+## 发布网页版
+
+上面的试玩链接由贡献者的 fork 托管。要在自己的仓库发布同一版本，在 **Settings → Pages → Source** 选择 **GitHub Actions**，然后在 **Actions → 发布网页版 → Run workflow** 运行一次。以后推送到 `main` 时会自动重新构建和部署，运行记录的 `github-pages` 环境会给出本站地址。
+
+本地构建时安装 Godot 4.7.2 的导出模板，创建 `build/web` 目录，在仓库根目录依次执行 `godot --headless --import` 和 `godot --headless --export-release Web`。用 HTTP 静态服务器打开 `build/web/index.html`。Web 版使用单线程 WebAssembly、WebGL 2 和工程内的[中文字体](assets/fonts/OFL.txt)，引擎授权见 [Godot License](https://godotengine.org/license/)。
 
 ## 历史版本
 
