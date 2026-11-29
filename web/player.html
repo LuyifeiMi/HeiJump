@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>和师父一起跳！ · 线间读数版</title>
+  <style>
+    :root { color-scheme: dark; background: #080b11; color: #f0f2f2; font: 16px/1.6 system-ui, sans-serif; }
+    body { margin: 0; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100dvh; outline: none; touch-action: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; background: #080b11; }
+    #loading[hidden], [hidden] { display: none; }
+    h1 { font-size: 1.5rem; margin: 0; }
+    p { color: #b5e1e2; }
+    progress { width: min(75vw, 24rem); accent-color: #b5e1e2; }
+    button { justify-self: start; font: inherit; padding: .3em 1em; cursor: pointer; }
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="和师父一起跳！游戏画面"></canvas>
+  <main id="loading">
+    <h1>和师父一起跳！</h1>
+    <p id="message" role="status">正在载入线间读数版…</p>
+    <progress aria-label="游戏加载进度"></progress>
+    <button type="button" hidden onclick="location.reload()">重新加载</button>
+    <noscript>请启用 JavaScript 后重新打开游戏。</noscript>
+  </main>
+  <script src="$GODOT_URL"></script>
+  <script>
+    const canvas = document.getElementById("canvas");
+    const loading = document.getElementById("loading");
+    const progress = loading.querySelector("progress");
+
+    // Godot's web backend interprets a DOM page unit as exactly one wheel step.
+    // Forward fractional steps, so the same in-game accumulator serves every mode.
+    canvas.addEventListener("wheel", (event) => {
+      if (!event.deltaY || event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return;
+      const unitsPerStep = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 100;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      canvas.dispatchEvent(new WheelEvent("wheel", {
+        bubbles: true, cancelable: true, deltaMode: WheelEvent.DOM_DELTA_PAGE,
+        deltaY: event.deltaY / unitsPerStep, clientX: event.clientX, clientY: event.clientY,
+        ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey, metaKey: event.metaKey
+      }));
+    }, { capture: true, passive: false });
+
+    async function launch() {
+      if (typeof Engine === "undefined") throw new Error("游戏引擎下载失败，请重新加载。");
+      const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+      if (missing.length) throw new Error("浏览器缺少运行游戏所需的功能：" + missing.join("、"));
+      const engine = new Engine($GODOT_CONFIG);
+      await engine.startGame({ canvas, onProgress(current, total) {
+        if (total > 0) progress.value = current / total;
+      } });
+      loading.hidden = true;
+      canvas.focus();
+    }
+    launch().catch((error) => {
+      document.getElementById("message").textContent = "无法启动游戏。" + (error.message || error);
+      progress.hidden = true;
+      loading.querySelector("button").hidden = false;
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

@@ -18,15 +18,20 @@ const LESSON_STUDY := Rect2(41,338,313,34)
 const HOLD_BUTTON := Rect2(42,190,268,32)
 const MATERIAL_BANNER := Rect2(392,80,850,62)
 var field
-var sans := SystemFont.new()
-var serif := SystemFont.new()
-var mono := SystemFont.new()
+var sans := ui_font(["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC"])
+var serif := ui_font(["STZhongsong","SimSun","Microsoft YaHei"], 500)
+var mono := ui_font(["Cascadia Mono","Consolas","Microsoft YaHei"])
 var mouse := Vector2.ZERO
 
-func _ready() -> void:
-	sans.font_names = ["Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC"]
-	serif.font_names = ["STZhongsong","SimSun","Microsoft YaHei"]
-	mono.font_names = ["Cascadia Mono","Consolas","Microsoft YaHei"]
+func ui_font(names: PackedStringArray, weight: int = 400) -> Font:
+	if OS.has_feature("web"):
+		var bundled := FontVariation.new()
+		bundled.base_font = preload("res://assets/fonts/cn.woff2")
+		bundled.variation_opentype = { "wght": weight }
+		return bundled
+	var font := SystemFont.new()
+	font.font_names = names
+	return font
 
 func txt(p: Vector2, text: String, px: int = 16, color: Color = WHITE, font: Font = null) -> void:
 	draw_string(sans if font == null else font,p,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
