@@ -27,7 +27,7 @@ func ui_font(names: PackedStringArray, weight: int = 400) -> Font:
 	if OS.has_feature("web"):
 		var bundled := FontVariation.new()
 		bundled.base_font = preload("res://assets/fonts/cn.woff2")
-		bundled.variation_opentype = { "wght": weight }
+		bundled.variation_opentype = { "weight": weight }
 		return bundled
 	var font := SystemFont.new()
 	font.font_names = names
