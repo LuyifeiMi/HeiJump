@@ -16,6 +16,7 @@ const MENU_STUDY := Rect2(46,567,290,42)
 const GAME_STUDY := Rect2(813,15,144,37)
 const LESSON_STUDY := Rect2(41,338,313,34)
 const HOLD_BUTTON := Rect2(42,190,268,32)
+const MATERIAL_BANNER := Rect2(392,80,850,62)
 var field
 var sans := SystemFont.new()
 var serif := SystemFont.new()
@@ -52,7 +53,33 @@ func button(rect: Rect2, label: String, active: bool = false) -> void:
 func in_field(p: Vector2) -> bool:
 	if p.y < 68. or p.y > 624. or p.x < 0. or p.x > 1280.:
 		return false
-	return not lesson_panel().has_point(p)
+	return not lesson_panel().has_point(p) and not (material_unlocked() and MATERIAL_BANNER.has_point(p))
+
+func height_unlocked() -> bool:
+	return field.model.mode != 0 or field.model.hits >= 2
+
+func material_unlocked() -> bool:
+	return field.model.mode != 0 or field.model.hits >= 6
+
+func material_reminder() -> String:
+	var m = field.model
+	if not material_unlocked() or m.state != "play" or field.paused or field.slice_hold:
+		return ""
+	var current: int = m.band(m.player)
+	var names := ["红", "蓝"]
+	if m.material != current:
+		return "脚下是%s岩区，按 B 换%s材料；选对后自动回填。" % [names[current], names[current]]
+	if field.valid_pointer and m.band(field.aim) != current:
+		return "前方%s岩区：本次仍用%s材料，落地后按 B 换%s材料。" % [names[1-current], names[current], names[1-current]]
+	return ""
+
+func material_popup() -> void:
+	var message := material_reminder()
+	if message.is_empty():
+		return
+	draw_rect(MATERIAL_BANNER,PANEL)
+	draw_rect(MATERIAL_BANNER,WARM,false,1.5)
+	txt(MATERIAL_BANNER.position+Vector2(20,37),message,19,WARM)
 
 func lesson_panel() -> Rect2:
 	if field.model.height_lesson():
@@ -92,7 +119,7 @@ func click(p: Vector2) -> bool:
 		return true
 	if Rect2(520,627,174,72).has_point(p):
 		var before: int = m.material
-		if not field.slice_hold:
+		if material_unlocked() and not field.slice_hold:
 			m.toggle_material()
 		if m.material != before:
 			field.sound("switch")
@@ -113,6 +140,7 @@ func _draw() -> void:
 	game_map()
 	header()
 	instruments()
+	material_popup()
 	if field.paused or field.model.state != "play":
 		dialog()
 
@@ -203,6 +231,15 @@ func grid() -> void:
 	var x0 := floorf(center.x/20.)*20.
 	var z0 := floorf(center.z/20.)*20.
 	var y: float = field.aiming_y if field.radar else 0.
+	for region in 2:
+		var bounds := region_bounds(z0,region)
+		if bounds.y <= bounds.x:
+			continue
+		var points := PackedVector2Array()
+		for corner in [Vector3(x0-220.,y,bounds.x),Vector3(x0+220.,y,bounds.x),Vector3(x0+220.,y,bounds.y),Vector3(x0-220.,y,bounds.y)]:
+			points.append(field.view_pos(corner))
+		var tint := Color("#291c22") if region==0 else Color("#192b3a")
+		draw_colored_polygon(points,tint if field.radar else Color(RED if region==0 else BLUE,0.12))
 	var col := Color(0.85,0.94,1.,0.20) if field.radar else Color(0.45,0.66,0.72,0.13)
 	for i in range(-11,12):
 		var x := x0+i*20.
@@ -216,6 +253,10 @@ func grid() -> void:
 		var pos: Vector2 = a.lerp(b,0.53)
 		if in_field(pos):
 			plate(pos + Vector2(10,-7),"红岩 / 蓝岩",WARM,13)
+
+func region_bounds(z0: float,region: int) -> Vector2:
+	# Use the same world-space boundary as Course.band, on either observation plane.
+	return Vector2(maxf(z0-220.,Course.BAND_Z),z0+220.) if region==0 else Vector2(z0-220.,minf(z0+220.,Course.BAND_Z))
 
 func sections() -> void:
 	if field.slice_hold and absf(field.model.player.y-field.aiming_y)>0.01:
@@ -433,13 +474,18 @@ func instruments() -> void:
 	txt(Vector2(30,680),"%.1f / 50 m" % m.budget,22,WHITE,mono)
 	draw_rect(Rect2(31,692,165,3),BORDER)
 	draw_rect(Rect2(31,692,165*m.budget/50.,3),PALE)
-	txt(Vector2(257,651),"脚下岩层   /   旧洞",14,DIM)
-	txt(Vector2(257,681),"%s    ·    %s" % ["红岩" if m.band(m.player)==0 else "蓝岩","已填好" if m.holes.is_empty() else ("%d 处待填" % m.holes.size())],19,WHITE)
-	txt(Vector2(525,651),"回填材料    [ B ]",14,DIM)
-	draw_circle(Vector2(532,675),6.,RED if m.material==0 else BLUE)
-	txt(Vector2(548,682),"红岩材料" if m.material==0 else "蓝岩材料",19,WHITE)
-	txt(Vector2(725,651),"瞄准高度   滚轮 %d m/格" % int(Course.HEIGHT_STEP),14,DIM)
-	txt(Vector2(725,682),"%+.0f m" % field.aiming_y,23,WARM,mono)
+	if material_unlocked():
+		txt(Vector2(257,651),"脚下岩层   /   旧洞",14,DIM)
+		txt(Vector2(257,681),"%s    ·    %s" % ["红岩" if m.band(m.player)==0 else "蓝岩","已填好" if m.holes.is_empty() else ("%d 处待填" % m.holes.size())],19,RED if m.band(m.player)==0 else BLUE)
+		txt(Vector2(525,651),"回填材料    [ B ]",14,DIM)
+		draw_circle(Vector2(532,675),6.,RED if m.material==0 else BLUE)
+		txt(Vector2(548,682),"红岩材料" if m.material==0 else "蓝岩材料",19,WHITE)
+	else:
+		txt(Vector2(257,651),"本步练习",14,DIM)
+		txt(Vector2(257,681),"判断高度" if height_unlocked() else "点击金圈",19,WHITE)
+	if height_unlocked():
+		txt(Vector2(725,651),"瞄准高度   滚轮 %d m/格" % int(Course.HEIGHT_STEP),14,DIM)
+		txt(Vector2(725,682),"%+.0f m" % field.aiming_y,23,WARM,mono)
 	txt(Vector2(923,651),"波面已定格   ·   空格继续" if field.slice_hold else "左键  瞬移     中键拖动  旋转",14,DIM)
 	txt(Vector2(923,682),"%03d 跳     %02d:%02d" % [m.jumps,int(m.time/60),int(m.time)%60],19,PALE)
 

@@ -269,6 +269,39 @@ func run() -> void:
 	var routes = JSON.parse_string(FileAccess.get_file_as_string("res://checks/routes.json"))
 	for mode in [1,2,3]:
 		replay(mode,routes[str(mode)])
+	field.start_mode(0)
+	var ui = field.overlay
+	check(not ui.height_unlocked() and not ui.material_unlocked(),"first lesson hides unlearned instruments")
+	click(Vector2(600,660))
+	check(field.model.material==0,"hidden material control cannot switch")
+	field.model.hits=2
+	check(ui.height_unlocked() and not ui.material_unlocked(),"height lesson only reveals height")
+	field.model.hits=6
+	check(ui.height_unlocked() and ui.material_unlocked(),"material lesson reveals material")
+	field.model.player=Vector3(0,0,Course.BAND_Z+10.)
+	field.valid_pointer=true
+	field.aim=Vector3(0,0,Course.BAND_Z-10.)
+	check("本次仍用红材料" in ui.material_reminder() and "落地后" in ui.material_reminder(),"crossing preview keeps departure material")
+	var previous_position: Vector3=field.model.player
+	click(ui.MATERIAL_BANNER.get_center())
+	check(field.model.player==previous_position,"reminder consumes clicks")
+	field.model.player=Vector3(0,0,Course.BAND_Z-10.)
+	field.valid_pointer=false
+	field.model.notice_time=0.
+	check("按 B 换蓝材料" in ui.material_reminder(),"mismatch persists without pointer or timed notice")
+	await capture("material-reminder")
+	key(KEY_B)
+	check(ui.material_reminder().is_empty(),"correct material immediately dismisses reminder")
+	await capture("material-correct")
+	field.radar=true
+	field.update_camera(0.,true)
+	await capture("region-radar")
+	var red_bounds: Vector2=ui.region_bounds(Course.BAND_Z,0)
+	var blue_bounds: Vector2=ui.region_bounds(Course.BAND_Z,1)
+	check(red_bounds.x==Course.BAND_Z and blue_bounds.y==Course.BAND_Z,"region tints share the gameplay boundary")
+	check(field.model.band(Vector3(0,0,(red_bounds.x+red_bounds.y)/2.))==0 and field.model.band(Vector3(0,0,(blue_bounds.x+blue_bounds.y)/2.))==1,"region tint sides match material rules")
+	field.start_mode(1)
+	check(ui.height_unlocked() and ui.material_unlocked(),"formal modes retain all instruments")
 	print("FIELD_CHECKS ",total," checks, failures=",failures)
 	# The accelerated replays submit hundreds of sounds in under two seconds.
 	# Give the audio thread its normal real-time mix window before terminating.
